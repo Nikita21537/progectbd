@@ -1,0 +1,460 @@
+{% extends 'sportshop/base.html' %}
+{% load static %}
+
+{% block title %}Корзина покупок - Спорт-магазин{% endblock %}
+
+{% block extra_css %}
+<style>
+    .cart-container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 40px 20px;
+    }
+    
+    .cart-layout {
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        gap: 40px;
+    }
+    
+    @media (max-width: 768px) {
+        .cart-layout {
+            grid-template-columns: 1fr;
+        }
+    }
+    
+    .cart-items {
+        background: white;
+        border-radius: 8px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+    }
+    
+    .cart-item {
+        display: flex;
+        padding: 20px;
+        border-bottom: 1px solid #eee;
+        align-items: center;
+    }
+    
+    .cart-item-image {
+        width: 100px;
+        height: 100px;
+        object-fit: cover;
+        border-radius: 4px;
+        margin-right: 20px;
+    }
+    
+    .cart-item-info {
+        flex-grow: 1;
+    }
+    
+    .cart-item-title {
+        margin: 0 0 10px 0;
+        font-size: 1.1em;
+    }
+    
+    .cart-item-price {
+        color: var(--accent);
+        font-weight: bold;
+        font-size: 1.1em;
+    }
+    
+    .cart-item-old-price {
+        text-decoration: line-through;
+        color: #999;
+        font-size: 0.9em;
+        margin-right: 10px;
+    }
+    
+    .quantity-controls {
+        display: flex;
+        align-items: center;
+        margin: 0 20px;
+    }
+    
+    .quantity-btn {
+        width: 30px;
+        height: 30px;
+        background: var(--gray-100);
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 1.1em;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    .quantity-btn:hover {
+        background: #e0e0e0;
+    }
+    
+    .quantity-input {
+        width: 50px;
+        height: 30px;
+        text-align: center;
+        border: 1px solid #ddd;
+        margin: 0 5px;
+        border-radius: 4px;
+    }
+    
+    .cart-item-total {
+        font-weight: bold;
+        font-size: 1.1em;
+        margin: 0 20px;
+        min-width: 100px;
+        text-align: right;
+    }
+    
+    .remove-item-btn {
+        color: var(--danger);
+        background: none;
+        border: none;
+        font-size: 1.2em;
+        cursor: pointer;
+        padding: 5px;
+        border-radius: 4px;
+    }
+    
+    .remove-item-btn:hover {
+        background: rgba(220, 38, 38, 0.1);
+    }
+    
+    .order-summary {
+        background: white;
+        padding: 25px;
+        border-radius: 8px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        height: fit-content;
+        position: sticky;
+        top: 20px;
+    }
+    
+    .summary-row {
+        display: flex;
+        justify-content: space-between;
+        margin: 12px 0;
+        padding: 8px 0;
+        border-bottom: 1px solid #eee;
+    }
+    
+    .summary-total {
+        font-size: 1.3em;
+        font-weight: bold;
+        color: var(--accent);
+        border-top: 2px solid var(--accent);
+        padding-top: 15px;
+        margin-top: 15px;
+    }
+    
+    .checkout-btn {
+        background: var(--success);
+        color: white;
+        padding: 15px;
+        border: none;
+        border-radius: 4px;
+        font-size: 1.1em;
+        width: 100%;
+        margin-top: 20px;
+        cursor: pointer;
+        transition: background 0.3s;
+    }
+    
+    .checkout-btn:hover {
+        background: #0d8b3a;
+    }
+    
+    .continue-shopping {
+        display: block;
+        text-align: center;
+        margin-top: 15px;
+        color: var(--primary);
+        text-decoration: none;
+    }
+    
+    .empty-cart {
+        text-align: center;
+        padding: 60px 20px;
+    }
+    
+    .empty-cart-icon {
+        font-size: 4em;
+        color: #ddd;
+        margin-bottom: 20px;
+    }
+    
+    .coupon-section {
+        margin-top: 20px;
+        padding: 15px;
+        background: var(--gray-100);
+        border-radius: 8px;
+    }
+    
+    .coupon-input {
+        display: flex;
+        gap: 10px;
+        margin-top: 10px;
+    }
+    
+    .coupon-input input {
+        flex-grow: 1;
+        padding: 10px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+    }
+    
+    .coupon-input button {
+        padding: 10px 20px;
+        background: var(--primary);
+        color: white;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="cart-container">
+    <h1>Корзина покупок</h1>
+    
+    {% if cart_items %}
+    <div class="cart-layout">
+        <!-- Левая часть - товары -->
+        <div class="cart-items">
+            {% for item in cart_items %}
+            <div class="cart-item" id="cart-item-{{ item.product.id }}">
+                <img src="{% if item.product.image %}{{ item.product.image.url }}{% else %}{% static 'sportshop/images/no-image.jpg' %}{% endif %}" 
+                     alt="{{ item.product.name }}" class="cart-item-image">
+                
+                <div class="cart-item-info">
+                    <h3 class="cart-item-title">
+                        <a href="{% url 'product_detail' item.product.id %}" style="color: inherit; text-decoration: none;">
+                            {{ item.product.name }}
+                        </a>
+                    </h3>
+                    
+                    <div class="cart-item-price">
+                        {% if item.product.discount_price %}
+                        <span class="cart-item-old-price">{{ item.product.price }} ₽</span>
+                        <span>{{ item.product.discount_price }} ₽</span>
+                        {% else %}
+                        <span>{{ item.product.price }} ₽</span>
+                        {% endif %}
+                        <span style="color: #666; font-size: 0.9em; margin-left: 10px;">за шт.</span>
+                    </div>
+                </div>
+                
+                <div class="quantity-controls">
+                    <button class="quantity-btn" onclick="updateQuantity({{ item.product.id }}, -1)">−</button>
+                    <input type="number" id="quantity-{{ item.product.id }}" class="quantity-input" 
+                           value="{{ item.quantity }}" min="1" max="99"
+                           onchange="updateQuantity({{ item.product.id }}, 0, this.value)">
+                    <button class="quantity-btn" onclick="updateQuantity({{ item.product.id }}, 1)">+</button>
+                </div>
+                
+                <div class="cart-item-total" id="total-{{ item.product.id }}">
+                    {{ item.get_total_price }} ₽
+                </div>
+                
+                <button class="remove-item-btn" onclick="removeFromCart({{ item.product.id }})" title="Удалить">
+                    ✕
+                </button>
+            </div>
+            {% endfor %}
+        </div>
+        
+        <!-- Правая часть - итого -->
+        <div class="order-summary">
+            <h2>Итого</h2>
+            
+            <div class="summary-row">
+                <span>Товары ({{ cart_total_quantity }})</span>
+                <span id="subtotal">{{ cart_subtotal }} ₽</span>
+            </div>
+            
+            <div class="summary-row">
+                <span>Скидка</span>
+                <span style="color: var(--success);" id="discount">{{ cart_discount|default:"0" }} ₽</span>
+            </div>
+            
+            <div class="summary-row">
+                <span>Доставка</span>
+                <span>
+                    <select id="delivery-method" onchange="updateDelivery()" style="padding: 5px; border-radius: 4px; border: 1px solid #ddd;">
+                        <option value="300">Курьером (300 ₽)</option>
+                        <option value="0" selected>Самовывоз (бесплатно)</option>
+                        <option value="250">Почта России (250 ₽)</option>
+                        <option value="350">СДЭК (350 ₽)</option>
+                    </select>
+                </span>
+            </div>
+            
+            <!-- Секция купона -->
+            <div class="coupon-section">
+                <strong>Есть промокод?</strong>
+                <div class="coupon-input">
+                    <input type="text" id="coupon-code" placeholder="Введите код">
+                    <button onclick="applyCoupon()">Применить</button>
+                </div>
+                <div id="coupon-message" style="margin-top: 10px; font-size: 0.9em;"></div>
+            </div>
+            
+            <div class="summary-row summary-total">
+                <span>Общая сумма</span>
+                <span id="grand-total">{{ cart_grand_total }} ₽</span>
+            </div>
+            
+            <button class="checkout-btn" onclick="window.location.href='{% url 'checkout' %}'">
+                Перейти к оформлению
+            </button>
+            
+            <a href="{% url 'product_list' %}" class="continue-shopping">
+                ← Продолжить покупки
+            </a>
+        </div>
+    </div>
+    {% else %}
+    <div class="empty-cart">
+        <div class="empty-cart-icon">🛒</div>
+        <h2>Ваша корзина пуста</h2>
+        <p>Добавьте товары из каталога, чтобы сделать заказ</p>
+        <a href="{% url 'product_list' %}" style="display: inline-block; margin-top: 20px; padding: 12px 30px; 
+           background: var(--primary); color: white; text-decoration: none; border-radius: 4px;">
+            Перейти в каталог
+        </a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Обновление количества товара
+function updateQuantity(productId, change, newValue = null) {
+    let quantityInput = document.getElementById('quantity-' + productId);
+    let currentQuantity = parseInt(quantityInput.value);
+    
+    if (newValue !== null) {
+        currentQuantity = parseInt(newValue);
+    } else {
+        currentQuantity += change;
+    }
+    
+    // Проверка границ
+    if (currentQuantity < 1) currentQuantity = 1;
+    if (currentQuantity > 99) currentQuantity = 99;
+    
+    quantityInput.value = currentQuantity;
+    
+    // Отправить запрос на сервер
+    fetch('/cart/update/' + productId + '/', {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': '{{ csrf_token }}',
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({quantity: currentQuantity})
+    })
+    .then(response => response.json())
+    .then(data => {
+        if(data.success) {
+            // Обновить отображение
+            document.getElementById('total-' + productId).textContent = data.item_total + ' ₽';
+            document.getElementById('subtotal').textContent = data.cart_subtotal + ' ₽';
+            document.getElementById('discount').textContent = data.cart_discount + ' ₽';
+            document.getElementById('grand-total').textContent = data.cart_grand_total + ' ₽';
+            
+            // Обновить счетчик в хедере
+            const cartCount = document.getElementById('cart-count');
+            if(cartCount) {
+                cartCount.textContent = data.cart_count;
+            }
+        } else {
+            alert('Ошибка: ' + data.error);
+        }
+    });
+}
+
+// Удаление товара из корзины
+function removeFromCart(productId) {
+    if(!confirm('Удалить товар из корзины?')) return;
+    
+    fetch('/cart/remove/' + productId + '/', {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': '{{ csrf_token }}' ,
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if(data.success) {
+            // Удалить элемент из DOM
+            document.getElementById('cart-item-' + productId).remove();
+            
+            // Обновить итоги
+            document.getElementById('subtotal').textContent = data.cart_subtotal + ' ₽';
+            document.getElementById('discount').textContent = data.cart_discount + ' ₽';
+            document.getElementById('grand-total').textContent = data.cart_grand_total + ' ₽';
+            
+            // Обновить счетчик в хедере
+            const cartCount = document.getElementById('cart-count');
+            if(cartCount) {
+                cartCount.textContent = data.cart_count;
+            }
+            
+            // Если корзина пуста, перезагрузить страницу
+            if(data.cart_count === 0) {
+                location.reload();
+            }
+        } else {
+            alert('Ошибка: ' + data.error);
+        }
+    });
+}
+
+// Обновление стоимости доставки
+function updateDelivery() {
+    const deliverySelect = document.getElementById('delivery-method');
+    const deliveryCost = parseInt(deliverySelect.value);
+    const grandTotal = document.getElementById('grand-total');
+    const currentTotal = parseFloat(grandTotal.textContent.replace(' ₽', ''));
+    const subtotal = parseFloat(document.getElementById('subtotal').textContent.replace(' ₽', ''));
+    const discount = parseFloat(document.getElementById('discount').textContent.replace(' ₽', ''));
+    
+    // Пересчитать итог
+    const newTotal = subtotal - discount + deliveryCost;
+    grandTotal.textContent = newTotal.toFixed(0) + ' ₽';
+}
+
+// Применение купона
+function applyCoupon() {
+    const couponCode = document.getElementById('coupon-code').value;
+    const couponMessage = document.getElementById('coupon-message');
+    
+    if(!couponCode.trim()) {
+        couponMessage.innerHTML = '<span style="color: var(--danger);">Введите код купона</span>';
+        return;
+    }
+    
+    fetch('/cart/apply-coupon/', {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': '{{ csrf_token }}',
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({coupon_code: couponCode})
+    })
+    .then(response => response.json())
+    .then(data => {
+        if(data.success) {
+            couponMessage.innerHTML = '<span style="color: var(--success);">✓ ' + data.message + '</span>';
+            document.getElementById('discount').textContent = data.discount + ' ₽';
+            document.getElementById('grand-total').textContent = data.grand_total + ' ₽';
+        } else {
+            couponMessage.innerHTML = '<span style="color: var(--danger);">✗ ' + data.message + '</span>';
+        }
+    });
+}
+</script>
+{% endblock %}
